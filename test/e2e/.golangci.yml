@@ -1,0 +1,37 @@
+# Mirrors the repository config, plus the linters that only make sense for a
+# Ginkgo suite. The e2e suite is a separate Go module, so golangci-lint invoked
+# here reads this file and not the one at the root.
+
+version: "2"
+
+linters:
+  enable:
+    - govet
+    - errcheck
+    - staticcheck
+    - ineffassign
+    - gochecknoinits
+    - forcetypeassert
+    - misspell
+    - ginkgolinter
+    - revive
+
+  settings:
+    ginkgolinter:
+      forbid-focus-container: true
+      force-expect-to: true
+    revive:
+      rules:
+        - name: var-naming
+        - name: indent-error-flow
+        - name: error-strings
+        - name: receiver-naming
+        - name: unexported-return
+        - name: context-as-argument
+        - name: range-val-in-closure
+
+  exclusions:
+    rules:
+      - linters:
+          - staticcheck
+        text: "ST1001"
