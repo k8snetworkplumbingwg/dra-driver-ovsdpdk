@@ -102,3 +102,41 @@ func TestAddManifestsTakesPrecedence(t *testing.T) {
 		t.Error("expected an error for a manifest in no layer")
 	}
 }
+
+// The barrier must match the exact JSON klog emits for VhostUserSpec;
+// this pins the format so it cannot drift silently.
+func TestDriverConfigMarker(t *testing.T) {
+	Plat = EnvPlatform()
+
+	for _, tc := range []struct {
+		name string
+		data ovsDpdkConfigData
+		want string
+	}{
+		{
+			name: "default",
+			data: defaultOvsDpdkConfigData(),
+			want: `config={"containerRootPath":"/var/run/ovsdpdk","user":"openvswitch","group":107,` +
+				`"selinuxLabel":"system_u:object_r:container_file_t:s0","aclUsers":["openvswitch"]}`,
+		},
+		{
+			name: "numeric user, omitted optional fields",
+			data: ovsDpdkConfigData{Name: "default", User: "2002", Group: "107"},
+			want: `config={"containerRootPath":"/var/run/ovsdpdk","user":2002,"group":107}`,
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			manifest, err := renderManifest("ovsdpdk-config.yaml.tmpl", tc.data)
+			if err != nil {
+				t.Fatalf("render: %v", err)
+			}
+			marker, err := driverConfigMarker(manifest)
+			if err != nil {
+				t.Fatalf("driverConfigMarker: %v", err)
+			}
+			if marker != tc.want {
+				t.Errorf("marker mismatch:\n got %s\nwant %s", marker, tc.want)
+			}
+		})
+	}
+}
