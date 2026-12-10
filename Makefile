@@ -132,3 +132,21 @@ undeploy-openshift: ## Remove the driver from OpenShift
 	kubectl kustomize $(CURDIR)/deployments/openshift/ | \
 		kubectl delete --ignore-not-found -f -
 	kubectl delete --ignore-not-found -f $(CURDIR)/deployments/crds/
+
+# ---- kubevirtci test cluster ----------------------------------------------
+
+# Delegated to test/cluster/Makefile
+# kubevirtci.mk exports KUBECONFIG pointing at the kubevirtci
+# cluster, and a sub-make keeps that export scoped to the cluster
+# recipes, so the targets above keep the caller's own configuration.
+# Command-line overrides (e.g. KUBEVIRT_NUM_NUMA_NODES=1) propagate to
+# the sub-make.
+
+.PHONY: cluster-up cluster-down cluster-kubeconfig install-kubevirt
+
+cluster-up cluster-down install-kubevirt:
+	$(MAKE) -C test/cluster $@
+
+# Recipe needed to silence the sub-make's directory announcements
+cluster-kubeconfig:
+	@$(MAKE) --no-print-directory -C test/cluster $@
