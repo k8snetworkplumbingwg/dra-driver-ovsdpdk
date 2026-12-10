@@ -32,7 +32,7 @@ BIN_DIR := $(CURDIR)/bin
 
 APIS := ovsdpdkdra/v1alpha1
 
-.PHONY: all build binary check vet lint test coverage vendor generate generate-deepcopy generate-crds generate-mocks build-image push-image deploy undeploy deploy-openshift undeploy-openshift
+.PHONY: all build binary check vet lint test test-e2e-verify coverage vendor generate generate-deepcopy generate-crds generate-mocks build-image push-image deploy undeploy deploy-openshift undeploy-openshift
 
 all: check test build
 
@@ -59,6 +59,9 @@ vet:
 
 test:
 	go test -v -coverprofile=coverage.out ./cmd/... ./pkg/...
+
+test-e2e-verify:
+	$(MAKE) -C test verify
 
 coverage: test
 	go tool cover -func=coverage.out
