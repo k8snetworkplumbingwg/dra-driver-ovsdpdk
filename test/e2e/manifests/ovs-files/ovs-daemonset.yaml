@@ -1,0 +1,180 @@
+# OVS/OVS-DPDK DaemonSet for e2e testing — every non-control-plane node.
+#
+# WARNING: test infrastructure only — never deploy on a shared or production
+# cluster. It runs privileged with hostNetwork, hostPID and a writable /sys,
+# and it stops the node's own OVS services.
+#
+# It only runs OVS. The NICs, their vfio-pci binding, the bridges and their
+# uplinks belong to the e2e suite, which configures them over ovs-vsctl and the
+# node's sysfs before the first spec.
+#
+# ConfigMap "ovs-config" (optional, mounted at /etc/ovs-config).  Each key may
+# be prefixed with "<nodeName>_" for a node-specific value:
+#   HUGEPAGES     "true" when the node has hugepages (default "false")
+#   PMD_CPU_MASK  optional other_config:pmd-cpu-mask
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: ovs
+  namespace: dra-driver-ovsdpdk
+spec:
+  selector:
+    matchLabels:
+      app: ovs
+  template:
+    metadata:
+      labels:
+        app: ovs
+    spec:
+      hostNetwork: true
+      hostPID: true
+      affinity:
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+              - matchExpressions:
+                  - key: node-role.kubernetes.io/control-plane
+                    operator: DoesNotExist
+      containers:
+        - name: ovsdb
+          image: OVS_IMAGE_PLACEHOLDER
+          imagePullPolicy: IfNotPresent
+          securityContext:
+            privileged: true
+          env:
+            - name: NODE_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: spec.nodeName
+          command:
+            - /bin/bash
+            - -c
+            - |
+              set -e
+
+              rm -f /var/run/openvswitch/ovsdb-ready
+
+              cfg() {
+                cat "/etc/ovs-config/${NODE_NAME}_$1" 2>/dev/null \
+                  || cat "/etc/ovs-config/$1" 2>/dev/null \
+                  || echo "$2"
+              }
+              HUGEPAGES=$(cfg HUGEPAGES false)
+              PMD_CPU_MASK=$(cfg PMD_CPU_MASK '')
+
+              # Free db.sock from the node's own OVS, if any.
+              nsenter --target 1 --mount --uts --ipc --net --pid -- \
+                systemctl stop openvswitch ovs-vswitchd ovsdb-server 2>/dev/null || true
+
+              if [ ! -f /etc/openvswitch/conf.db ]; then
+                ovsdb-tool create /etc/openvswitch/conf.db \
+                  /usr/share/openvswitch/vswitch.ovsschema
+              fi
+
+              ovsdb-server \
+                --remote=punix:/var/run/openvswitch/db.sock \
+                --remote=db:Open_vSwitch,Open_vSwitch,manager_options \
+                --pidfile=/var/run/openvswitch/ovsdb-server.pid \
+                --log-file=/dev/stderr \
+                --no-chdir \
+                /etc/openvswitch/conf.db &
+              OVSDB_PID=$!
+
+              until ovs-vsctl --no-wait show > /dev/null 2>&1; do sleep 0.2; done
+
+              # No PCI allowlist: the suite binds NICs to vfio-pci after EAL
+              # init, and an allowlisted-only EAL would refuse to attach them.
+              DPDK_EXTRA="--log-level lib.eal:info"
+              [ "$HUGEPAGES" = "true" ] || DPDK_EXTRA="--no-huge --legacy-mem $DPDK_EXTRA"
+
+              OVS_ARGS=(other_config:dpdk-init=try "other_config:dpdk-extra=$DPDK_EXTRA")
+              [ -n "$PMD_CPU_MASK" ] && OVS_ARGS+=("other_config:pmd-cpu-mask=$PMD_CPU_MASK")
+              ovs-vsctl --no-wait set Open_vSwitch . "${OVS_ARGS[@]}"
+
+              echo "ovsdb: ready (hugepages=$HUGEPAGES, pmd-cpu-mask=${PMD_CPU_MASK:-none})"
+              touch /var/run/openvswitch/ovsdb-ready
+
+              wait $OVSDB_PID
+          volumeMounts:
+            - name: ovs-run
+              mountPath: /var/run/openvswitch
+            - name: ovs-conf
+              mountPath: /etc/openvswitch
+            - name: ovs-config
+              mountPath: /etc/ovs-config
+              readOnly: true
+            # The suite binds the NICs to vfio-pci from this container, so it
+            # needs the node's sysfs writable and its modules readable.
+            - name: host-sys
+              mountPath: /sys
+            - name: lib-modules
+              mountPath: /lib/modules
+              readOnly: true
+
+        - name: ovs-vswitchd
+          image: OVS_IMAGE_PLACEHOLDER
+          imagePullPolicy: IfNotPresent
+          securityContext:
+            privileged: true
+          command:
+            - /bin/bash
+            - -c
+            - |
+              set -e
+
+              # The sentinel means the DPDK options are in OVSDB.
+              until [ -f /var/run/openvswitch/ovsdb-ready ]; do sleep 0.2; done
+
+              exec ovs-vswitchd \
+                unix:/var/run/openvswitch/db.sock \
+                --pidfile=/var/run/openvswitch/ovs-vswitchd.pid \
+                --log-file=/dev/stderr \
+                --no-chdir
+          volumeMounts:
+            - name: ovs-run
+              mountPath: /var/run/openvswitch
+            - name: ovs-conf
+              mountPath: /etc/openvswitch
+            - name: vhostuser
+              mountPath: /var/run/ovsdpdk
+            - name: vfio
+              mountPath: /dev/vfio
+            - name: hugepages
+              mountPath: /dev/hugepages
+            - name: host-sys
+              mountPath: /sys
+              readOnly: true
+
+      volumes:
+        - name: ovs-run
+          hostPath:
+            path: /var/run/openvswitch
+            type: DirectoryOrCreate
+        - name: vhostuser
+          hostPath:
+            path: /var/run/ovsdpdk
+            type: DirectoryOrCreate
+        - name: vfio
+          hostPath:
+            path: /dev/vfio
+            type: DirectoryOrCreate
+        - name: hugepages
+          hostPath:
+            path: /dev/hugepages
+            type: DirectoryOrCreate
+        - name: ovs-conf
+          hostPath:
+            path: /etc/openvswitch
+            type: DirectoryOrCreate
+        - name: ovs-config
+          configMap:
+            name: ovs-config
+            optional: true
+        - name: host-sys
+          hostPath:
+            path: /sys
+            type: Directory
+        - name: lib-modules
+          hostPath:
+            path: /lib/modules
+            type: DirectoryOrCreate

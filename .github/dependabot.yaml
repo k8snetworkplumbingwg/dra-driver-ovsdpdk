@@ -14,7 +14,9 @@ updates:
 
 # Go modules
 - package-ecosystem: "gomod"
-  directory: "/"
+  directories:
+    - "/"
+    - "/test/e2e"
   schedule:
     interval: "weekly"
     day: "monday"
