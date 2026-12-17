@@ -1,2 +1,5 @@
 bin/
 /coverage.out
+
+# e2e run output: junit report, cluster dump, pod logs
+/_artifacts/
