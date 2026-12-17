@@ -142,11 +142,14 @@ undeploy-openshift: ## Remove the driver from OpenShift
 # Command-line overrides (e.g. KUBEVIRT_NUM_NUMA_NODES=1) propagate to
 # the sub-make.
 
-.PHONY: cluster-up cluster-down cluster-kubeconfig install-kubevirt
+.PHONY: cluster-up cluster-down cluster-kubeconfig cluster-verify install-kubevirt
 
-cluster-up cluster-down install-kubevirt:
-	$(MAKE) -C test/cluster $@
+# Absolutize a command-line KUBECONFIG: -C test/cluster breaks relative paths.
+KUBECONFIG_ARG := $(if $(filter command line,$(origin KUBECONFIG)),KUBECONFIG=$(abspath $(KUBECONFIG)))
+
+cluster-up cluster-down cluster-verify install-kubevirt:
+	$(MAKE) -C test/cluster $(KUBECONFIG_ARG) $@
 
 # Recipe needed to silence the sub-make's directory announcements
 cluster-kubeconfig:
-	@$(MAKE) --no-print-directory -C test/cluster $@
+	@$(MAKE) --no-print-directory -C test/cluster $(KUBECONFIG_ARG) $@
