@@ -23,40 +23,23 @@ import (
 )
 
 const (
-	// KindOvsPortConfig is the Kind value for OvsPortConfig.
-	KindOvsPortConfig = "OvsPortConfig"
+	// KindOvsPortConfigReference is the Kind value for OvsPortConfigReference.
+	KindOvsPortConfigReference = "OvsPortConfigReference"
 
 	// APIVersion is the apiVersion value for types in this package.
 	APIVersion = consts.GroupName + "/v1alpha1"
 )
 
-// OvsPolicing configures ingress policing on an OVS port.
-type OvsPolicing struct {
-	// MaxRate is the maximum ingress rate in kbps (ingress_policing_rate).
-	// Required. 0 means unlimited.
-	MaxRate *uint32 `json:"max_rate"`
-
-	// Burst is the maximum ingress burst size in kb (ingress_policing_burst).
-	// Optional. 0 or unset means OVS default.
-	// +optional
-	Burst *uint32 `json:"burst,omitempty"`
-}
-
-// OvsPortConfig is the opaque per-allocation configuration embedded in a
-// ResourceClaim. It carries user-specified values for OVS port properties.
-type OvsPortConfig struct {
+// OvsPortConfigReference is the opaque per-allocation configuration embedded
+// in a ResourceClaim. It selects, by name, the OvsDpdkPortConfig that holds
+// the OVS port properties to apply to the allocated port.
+//
+// The referenced object must live in the same namespace as the ResourceClaim.
+// Preparation fails when it does not exist or is being deleted.
+type OvsPortConfigReference struct {
 	metav1.TypeMeta `json:",inline"`
 
-	// Vlan is the VLAN ID to configure on the OVS port (0-4095).
-	// When unset, the port is untagged.
-	// +optional
-	Vlan *int `json:"vlan,omitempty"`
-
-	// Policing configures ingress policing on the OVS port.
-	// +optional
-	Policing *OvsPolicing `json:"policing,omitempty"`
-}
-
-func DefaultOvsPortConfig() *OvsPortConfig {
-	return &OvsPortConfig{}
+	// Name is the name of the OvsDpdkPortConfig to apply, in the namespace of
+	// the ResourceClaim.
+	Name string `json:"name"`
 }

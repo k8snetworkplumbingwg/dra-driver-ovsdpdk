@@ -109,6 +109,33 @@ func (s *preparedClaimStore) Get(claimUID k8stypes.UID) ([]*dratypes.PreparedDev
 	return result, err
 }
 
+// List returns the PreparedDevices of every checkpointed claim, keyed by
+// claim UID. It is used at start-up to rebuild the state derived from the
+// prepared claims.
+func (s *preparedClaimStore) List() (map[k8stypes.UID][]*dratypes.PreparedDevice, error) {
+	result := make(map[k8stypes.UID][]*dratypes.PreparedDevice)
+
+	err := s.db.View(func(tx *bbolt.Tx) error {
+		b := tx.Bucket(preparedClaimsBucket)
+		if b == nil {
+			return fmt.Errorf("no bucket")
+		}
+
+		return b.ForEach(func(k, v []byte) error {
+			var devices []*dratypes.PreparedDevice
+			if err := json.Unmarshal(v, &devices); err != nil {
+				return fmt.Errorf("unmarshal claim %s: %w", string(k), err)
+			}
+			result[k8stypes.UID(string(k))] = devices
+			return nil
+		})
+	})
+	if err != nil {
+		return nil, err
+	}
+	return result, nil
+}
+
 // Set stores the PreparedDevices for the given claim UID.
 func (s *preparedClaimStore) Set(claimUID k8stypes.UID, devices []*dratypes.PreparedDevice) error {
 	data, err := json.Marshal(devices)

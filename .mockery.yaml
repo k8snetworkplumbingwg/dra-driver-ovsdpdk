@@ -21,6 +21,7 @@ packages:
       outpkg: "mocks"
     interfaces:
       DeviceStateIface:
+      PortConfigClient:
   github.com/k8snetworkplumbingwg/dra-driver-ovsdpdk/pkg/claimstore:
     config:
       dir: "pkg/claimstore/mocks"

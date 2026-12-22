@@ -23,7 +23,7 @@ import (
 	"k8s.io/dynamic-resource-allocation/kubeletplugin"
 	ctrl "sigs.k8s.io/controller-runtime"
 
-	ovsportv1alpha1 "github.com/k8snetworkplumbingwg/dra-driver-ovsdpdk/pkg/api/ovsport/v1alpha1"
+	ovsdpdkdrav1alpha1 "github.com/k8snetworkplumbingwg/dra-driver-ovsdpdk/pkg/api/ovsdpdkdra/v1alpha1"
 	"github.com/k8snetworkplumbingwg/dra-driver-ovsdpdk/pkg/consts"
 	"github.com/k8snetworkplumbingwg/dra-driver-ovsdpdk/pkg/flags"
 )
@@ -68,6 +68,19 @@ type SocketInfo struct {
 	ContainerPath string `json:"containerPath"`
 }
 
+// PortConfigRef identifies the OvsDpdkPortConfig a device was prepared from.
+// It lives in the namespace of the ResourceClaim that referenced it.
+type PortConfigRef struct {
+	Namespace string `json:"namespace"`
+	Name      string `json:"name"`
+}
+
+// String returns the "<namespace>/<name>" form of the reference, as recorded
+// in the OVS port external_ids.
+func (r PortConfigRef) String() string {
+	return r.Namespace + "/" + r.Name
+}
+
 // PreparedDevice is the unit of prepared state for a single ResourceClaim.
 type PreparedDevice struct {
 	Device              kubeletplugin.Device           `json:"device"`
@@ -76,5 +89,12 @@ type PreparedDevice struct {
 	OVSPortName         string                         `json:"ovsPortName"`
 	Mount               MountInfo                      `json:"mount"`
 	Socket              SocketInfo                     `json:"socket"`
-	PortConfig          *ovsportv1alpha1.OvsPortConfig `json:"portConfig,omitempty"`
+	// PortConfigRef is the OvsDpdkPortConfig the device was prepared from,
+	// nil when the claim did not reference one. It is what lets the driver
+	// rebuild, after a restart, the set of port configs this node must keep
+	// alive with its finalizer.
+	PortConfigRef *PortConfigRef `json:"portConfigRef,omitempty"`
+	// PortConfig is the spec of that object as it was at prepare time. Later
+	// changes are applied to the OVS port but are not reflected here.
+	PortConfig *ovsdpdkdrav1alpha1.OvsDpdkPortConfigSpec `json:"portConfig,omitempty"`
 }

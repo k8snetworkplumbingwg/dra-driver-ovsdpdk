@@ -170,6 +170,63 @@ func (_c *MockPreparedClaimStore_Get_Call) RunAndReturn(run func(types.UID) ([]*
 	return _c
 }
 
+// List provides a mock function with no fields
+func (_m *MockPreparedClaimStore) List() (map[types.UID][]*pkgtypes.PreparedDevice, error) {
+	ret := _m.Called()
+
+	if len(ret) == 0 {
+		panic("no return value specified for List")
+	}
+
+	var r0 map[types.UID][]*pkgtypes.PreparedDevice
+	var r1 error
+	if rf, ok := ret.Get(0).(func() (map[types.UID][]*pkgtypes.PreparedDevice, error)); ok {
+		return rf()
+	}
+	if rf, ok := ret.Get(0).(func() map[types.UID][]*pkgtypes.PreparedDevice); ok {
+		r0 = rf()
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(map[types.UID][]*pkgtypes.PreparedDevice)
+		}
+	}
+
+	if rf, ok := ret.Get(1).(func() error); ok {
+		r1 = rf()
+	} else {
+		r1 = ret.Error(1)
+	}
+
+	return r0, r1
+}
+
+// MockPreparedClaimStore_List_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'List'
+type MockPreparedClaimStore_List_Call struct {
+	*mock.Call
+}
+
+// List is a helper method to define mock.On call
+func (_e *MockPreparedClaimStore_Expecter) List() *MockPreparedClaimStore_List_Call {
+	return &MockPreparedClaimStore_List_Call{Call: _e.mock.On("List")}
+}
+
+func (_c *MockPreparedClaimStore_List_Call) Run(run func()) *MockPreparedClaimStore_List_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		run()
+	})
+	return _c
+}
+
+func (_c *MockPreparedClaimStore_List_Call) Return(_a0 map[types.UID][]*pkgtypes.PreparedDevice, _a1 error) *MockPreparedClaimStore_List_Call {
+	_c.Call.Return(_a0, _a1)
+	return _c
+}
+
+func (_c *MockPreparedClaimStore_List_Call) RunAndReturn(run func() (map[types.UID][]*pkgtypes.PreparedDevice, error)) *MockPreparedClaimStore_List_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // Set provides a mock function with given fields: claimUID, sc
 func (_m *MockPreparedClaimStore) Set(claimUID types.UID, sc []*pkgtypes.PreparedDevice) error {
 	ret := _m.Called(claimUID, sc)
