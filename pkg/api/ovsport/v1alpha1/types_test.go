@@ -31,70 +31,30 @@ func TestOvsPortV1alpha1(t *testing.T) {
 	RunSpecs(t, "ovsport/v1alpha1")
 }
 
-var _ = Describe("OvsPortConfig", func() {
+var _ = Describe("OvsPortConfigReference", func() {
 	Describe("JSON round-trip", func() {
-		It("preserves apiVersion and kind", func() {
-			cfg := OvsPortConfig{}
-			cfg.APIVersion = APIVersion
-			cfg.Kind = KindOvsPortConfig
+		It("preserves apiVersion, kind and name", func() {
+			ref := OvsPortConfigReference{Name: "tenant-port"}
+			ref.APIVersion = APIVersion
+			ref.Kind = KindOvsPortConfigReference
 
-			data, err := json.Marshal(cfg)
+			data, err := json.Marshal(ref)
 			Expect(err).NotTo(HaveOccurred())
 
-			var got OvsPortConfig
+			var got OvsPortConfigReference
 			Expect(json.Unmarshal(data, &got)).To(Succeed())
 			Expect(got.APIVersion).To(Equal(APIVersion))
-			Expect(got.Kind).To(Equal(KindOvsPortConfig))
+			Expect(got.Kind).To(Equal(KindOvsPortConfigReference))
+			Expect(got.Name).To(Equal("tenant-port"))
 		})
 
-		It("omits vlan when nil", func() {
-			cfg := OvsPortConfig{}
-			cfg.APIVersion = APIVersion
-			cfg.Kind = KindOvsPortConfig
-
-			data, err := json.Marshal(cfg)
-			Expect(err).NotTo(HaveOccurred())
-			Expect(string(data)).NotTo(ContainSubstring("vlan"))
-		})
-
-		It("preserves vlan when set", func() {
-			cfg := OvsPortConfig{}
-			cfg.APIVersion = APIVersion
-			cfg.Kind = KindOvsPortConfig
-			cfg.Vlan = new(100)
-
-			data, err := json.Marshal(cfg)
-			Expect(err).NotTo(HaveOccurred())
-
-			var got OvsPortConfig
-			Expect(json.Unmarshal(data, &got)).To(Succeed())
-			Expect(got.Vlan).NotTo(BeNil())
-			Expect(*got.Vlan).To(Equal(100))
-		})
-
-		It("preserves vlan = 0", func() {
-			cfg := OvsPortConfig{}
-			cfg.APIVersion = APIVersion
-			cfg.Kind = KindOvsPortConfig
-			cfg.Vlan = new(0)
-
-			data, err := json.Marshal(cfg)
-			Expect(err).NotTo(HaveOccurred())
-
-			var got OvsPortConfig
-			Expect(json.Unmarshal(data, &got)).To(Succeed())
-			Expect(got.Vlan).NotTo(BeNil())
-			Expect(*got.Vlan).To(Equal(0))
-		})
-
-		It("unmarshals from a raw opaque payload with vlan", func() {
-			raw := `{"apiVersion":"ovsdpdk.k8snetworkplumbingwg.io/v1alpha1","kind":"OvsPortConfig","vlan":200}`
-			var cfg OvsPortConfig
-			Expect(json.Unmarshal([]byte(raw), &cfg)).To(Succeed())
-			Expect(cfg.APIVersion).To(Equal(APIVersion))
-			Expect(cfg.Kind).To(Equal(KindOvsPortConfig))
-			Expect(cfg.Vlan).NotTo(BeNil())
-			Expect(*cfg.Vlan).To(Equal(200))
+		It("unmarshals from a raw opaque payload", func() {
+			raw := `{"apiVersion":"ovsdpdk.k8snetworkplumbingwg.io/v1alpha1","kind":"OvsPortConfigReference","name":"tenant-port"}`
+			var ref OvsPortConfigReference
+			Expect(json.Unmarshal([]byte(raw), &ref)).To(Succeed())
+			Expect(ref.APIVersion).To(Equal(APIVersion))
+			Expect(ref.Kind).To(Equal(KindOvsPortConfigReference))
+			Expect(ref.Name).To(Equal("tenant-port"))
 		})
 	})
 })

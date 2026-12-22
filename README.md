@@ -8,9 +8,10 @@ A Kubernetes [Dynamic Resource Allocation (DRA)](https://kubernetes.io/docs/conc
 
 1. An `OvsDpdkResourcePolicy` CRD (namespaced) tells the driver which OVS bridges to advertise on which nodes.
 2. An `OvsDpdkConfig` CRD (cluster-scoped) defines global vhost-user socket settings — ownership, ACLs, SELinux labels, and the container mount path.
-3. The driver runs as a DaemonSet. On each node it reconciles matching policies and publishes a `ResourceSlice` listing the bridges as DRA devices (with `AllowMultipleAllocations=true`) (see [DRA consumable-capacity](https://kubernetes.io/blog/2025/09/18/kubernetes-v1-34-dra-consumable-capacity/)).
-4. When a pod claims a device, the driver creates a per-pod socket directory on the host, writes a CDI spec that bind-mounts it into the container, and updates `ResourceClaim.Status.Devices` with the mount and socket paths.
-5. On pod deletion the directory and CDI spec are removed.
+3. An `OvsDpdkPortConfig` CRD (namespaced) defines the VLAN and rate limiting of a port. A `ResourceClaim` selects one by name, and the driver keeps the ports in sync with it while they exist.
+4. The driver runs as a DaemonSet. On each node it reconciles matching policies and publishes a `ResourceSlice` listing the bridges as DRA devices (with `AllowMultipleAllocations=true`) (see [DRA consumable-capacity](https://kubernetes.io/blog/2025/09/18/kubernetes-v1-34-dra-consumable-capacity/)).
+5. When a pod claims a device, the driver creates a per-pod socket directory on the host, writes a CDI spec that bind-mounts it into the container, and updates `ResourceClaim.Status.Devices` with the mount and socket paths.
+6. On pod deletion the directory and CDI spec are removed.
 
 ## Configuration
 
@@ -76,15 +77,92 @@ spec:
 | `nodeSelector` | no | Limit to matching nodes; omit for all nodes |
 
 
-### OvsPortConfig (per-allocation, in ResourceClaim)
+### OvsDpdkPortConfig (namespaced)
 
-Allows per-allocation customization of OVS port properties. Embed it in the `devices.config` stanza of a `ResourceClaim` or `ResourceClaimTemplate`; the driver reads and validates it when preparing the device.
+Defines the OVS port properties applied to the ports of the ResourceClaims
+that reference it: VLAN and rate limiting. It is a standalone, reconciled CRD,
+meant to be managed by an administrator in the namespace of the workloads that
+use it.
+
+```yaml
+apiVersion: ovsdpdk.k8snetworkplumbingwg.io/v1alpha1
+kind: OvsDpdkPortConfig
+metadata:
+  name: tenant-port
+  namespace: default
+spec:
+  vlan: 100
+  rateLimiting:
+    ingress:
+      maxRateKbps: 100000
+      burstKb: 10000
+    egress:
+      maxRateKbps: 50000
+      burstKb: 2048
+```
+
+| Field | Required | Description |
+|---|---|---|
+| `vlan` | no | VLAN ID to tag the OVS port (0–4095). Omit for an untagged port. |
+| `rateLimiting.ingress.maxRateKbps` | yes (if `rateLimiting.ingress` is set) | Maximum ingress rate in kbps (`ingress_policing_rate`). 0 means unlimited. |
+| `rateLimiting.ingress.burstKb` | no | Maximum ingress burst size in kb (`ingress_policing_burst`). 0 or omitted means OVS default. |
+| `rateLimiting.egress.maxRateKbps` | yes (if `rateLimiting.egress` is set) | Maximum egress rate in kbps of L3 payload, mapped to the OVS-DPDK `egress-policer` `cir` (`maxRateKbps * 1000 / 8` bytes/s). Must be greater than 0; omit `rateLimiting.egress` entirely to disable egress policing. |
+| `rateLimiting.egress.burstKb` | yes (if `rateLimiting.egress` is set) | Committed burst size in kb, mapped to the `egress-policer` `cbs` (`burstKb * 1000 / 8` bytes). Must be greater than 0, as OVS-DPDK has no default `cbs`. |
+
+> `rateLimiting.ingress` polices traffic the pod sends into the bridge (OVS RX); `rateLimiting.egress` polices traffic the bridge sends to the pod (OVS TX) using the OVS-DPDK `egress-policer` QoS type.
+
+**Live updates.** The spec is applied when the port is created *and* whenever
+it changes afterwards: each driver updates the ports on its node in place, so
+the VLAN or the bandwidth of a running pod can be changed without recreating
+its `ResourceClaim`, and therefore without migrating a VM. One object can
+serve any number of claims, so editing it re-rates all of their ports at once.
+Reconciliation also runs for every port config after a driver restart, so OVS
+converges on the current spec. If an update cannot be applied to a port, the
+driver records a `Warning` event on the port config (`kubectl describe
+ovsdpdkportconfig <name>`).
+
+The values reported in `ResourceClaim.Status.Devices` and in the DRA device
+metadata attributes are those applied at prepare time; they are not rewritten
+when the port config changes.
+
+**Deletion protection.** Each node that has a prepared port using a port
+config keeps a finalizer named after itself on the object:
+
+```bash
+kubectl get ovsdpdkportconfig tenant-port -o jsonpath='{.metadata.finalizers}'
+```
+```
+["ovsdpdk.k8snetworkplumbingwg.io/node-worker-0"]
+```
+
+`kubectl delete` on such an object therefore blocks: the object is marked for
+deletion and disappears once the last pod using it is gone, each node dropping
+its own finalizer as it unprepares the last of its ports. Claims that
+reference a port config already marked for deletion fail to prepare.
+
+If a node is removed from the cluster while it still holds a finalizer, the
+drivers on the remaining nodes drop that node's finalizer once the object is
+marked for deletion, so the deletion is not blocked forever. Should a finalizer
+remain for any other reason, it can be removed by hand once no pod on that node
+uses the port config:
+
+```bash
+kubectl patch ovsdpdkportconfig tenant-port --type=json \
+  -p='[{"op":"remove","path":"/metadata/finalizers/0"}]'
+```
+
+### OvsPortConfigReference (per-allocation, in ResourceClaim)
+
+Selects the `OvsDpdkPortConfig` to apply to an allocated port. Embed it in the
+`devices.config` stanza of a `ResourceClaim` or `ResourceClaimTemplate`; the
+driver resolves it when preparing the device.
 
 ```yaml
 apiVersion: resource.k8s.io/v1
 kind: ResourceClaimTemplate
 metadata:
   name: dpdk-port-tagged
+  namespace: default
 spec:
   spec:
     devices:
@@ -97,23 +175,26 @@ spec:
             driver: ovsdpdk.k8snetworkplumbingwg.io
             parameters:
               apiVersion: ovsdpdk.k8snetworkplumbingwg.io/v1alpha1
-              kind: OvsPortConfig
-              vlan: 100
-              policing:
-                max_rate: 100000
-                burst: 10000
+              kind: OvsPortConfigReference
+              name: tenant-port
 ```
-
-Field specification:
 
 | Field | Required | Description |
 |---|---|---|
-| `vlan` | no | VLAN ID to tag the OVS port (0–4095). Omit for an untagged port. |
-| `policing.max_rate` | yes (if `policing` is set) | Maximum ingress rate in kbps (`ingress_policing_rate`). 0 means unlimited. |
-| `policing.burst` | no | Maximum ingress burst size in kb (`ingress_policing_burst`). 0 or omitted means OVS default. |
+| `name` | yes | Name of the `OvsDpdkPortConfig` to apply, in the namespace of the `ResourceClaim`. |
 
+The referenced object must exist in the claim's own namespace when the device
+is prepared; otherwise preparation fails. A claim with no opaque config gets a
+port with the driver defaults: untagged and unlimited.
 
-> The `kind` must be `OvsPortConfig` and `apiVersion` must be `ovsdpdk.k8snetworkplumbingwg.io/v1alpha1`; the driver rejects configs with mismatched values.
+> **Breaking change.** `OvsPortConfigReference` replaces the former inline
+> `OvsPortConfig` kind, whose `vlan` and `policing` fields moved to
+> `OvsDpdkPortConfig`. Claims that still embed `kind: OvsPortConfig` fail to
+> prepare after upgrading; recreate them to reference an `OvsDpdkPortConfig`.
+> Ports prepared before the upgrade keep working and are unprepared normally,
+> but are not reconciled against any port config.
+
+> The `kind` must be `OvsPortConfigReference` and `apiVersion` must be `ovsdpdk.k8snetworkplumbingwg.io/v1alpha1`; the driver rejects configs with mismatched values.
 
 ## Deploying
 
@@ -166,6 +247,9 @@ kubectl apply -f deployments/examples/k8s-config.yaml
 
 # Bridge policy (edit bridges and nodeSelector):
 kubectl apply -f deployments/examples/policy.yaml
+
+# Optional: a port config and the claim template that references it:
+kubectl apply -f deployments/examples/port-config.yaml
 ```
 
 Verify the driver published ResourceSlices:
@@ -238,6 +322,13 @@ kubectl get resourceclaim my-dpdk-pod-vhost-p6bzb \
 {
   "bridgeName": "br-dpdk0",
   "cdiDeviceID": "ovsdpdk.k8snetworkplumbingwg.io/vhost-user=aaa85ca7",
+  "portConfigRef": {
+    "namespace": "default",
+    "name": "tenant-port"
+  },
+  "config": {
+    "vlan": 100
+  },
   "mount": {
     "containerDir": "/var/run/ovsdpdk/vhost/vhost-port",
     "hostDir": "/var/run/ovsdpdk/c362b1d7-d4ea-4efe-9e90-e4cd83131baf_vhost_vhost-port"
@@ -260,6 +351,10 @@ make undeploy
 kubectl delete -f deployments/examples/k8s-config.yaml
 kubectl delete -f deployments/examples/policy.yaml
 ```
+
+> Delete the pods using a port config before the port config itself: while a
+> port still uses it, its deletion is blocked by the finalizer of each node
+> running one of those pods.
 
 ### Deploying on OpenShift
 
@@ -307,6 +402,8 @@ The file is a JSON stream in the `metadata.resource.k8s.io/v1alpha1` format. It 
 | `mtu` | MTU value (default: 1500, or the value configured in the policy) |
 | `ingress-policing-rate` | Ingress policing rate in kbps (optional, present when configured with a positive value; `0` means unlimited) |
 | `ingress-policing-burst` | Ingress policing burst in kb (optional, present when configured with a positive value; `0` or omission uses OVS default) |
+| `egress-policing-rate` | Egress policing rate in kbps of L3 payload (present when egress policing is configured; always greater than 0) |
+| `egress-policing-burst` | Egress policing burst in kb (present when egress policing is configured; always greater than 0) |
 
 ## Topology Device Plugin
 

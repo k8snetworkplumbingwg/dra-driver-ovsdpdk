@@ -40,6 +40,17 @@ type Port struct {
 	Interfaces  []string          `ovsdb:"interfaces"`
 	ExternalIDs map[string]string `ovsdb:"external_ids"`
 	OtherConfig map[string]string `ovsdb:"other_config"`
+	QoS         *string           `ovsdb:"qos"`
+}
+
+// QoS represents a row in the QoS table. Only the columns needed for the
+// port-level "egress-policer" type are modelled; the queues column is omitted
+// as per-queue QoS is not supported.
+type QoS struct {
+	UUID        string            `ovsdb:"_uuid"`
+	Type        string            `ovsdb:"type"`
+	OtherConfig map[string]string `ovsdb:"other_config"`
+	ExternalIDs map[string]string `ovsdb:"external_ids"`
 }
 
 // BridgeEventType indicates whether a bridge was added or deleted.

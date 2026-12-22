@@ -1,0 +1,50 @@
+# Example OvsDpdkPortConfig and the ResourceClaimTemplate that references it.
+#
+# The port config is namespaced and is meant to be managed by an
+# administrator: it holds the VLAN and the rate limits enforced on every port
+# created from it. A tenant selects one by name from the opaque config of its
+# claim, within its own namespace.
+#
+# Editing the port config is applied to the ports already running, so the VLAN
+# or the bandwidth of a pod can be changed without recreating its claim. Every
+# claim pointing at this object is re-rated at once.
+#
+# While a prepared port uses it, each node holding such a port keeps a
+# finalizer on the object, so "kubectl delete" blocks until the workloads
+# using it are gone. The remaining finalizers name the nodes still using it:
+#
+#   kubectl get ovsdpdkportconfig tenant-port -o jsonpath='{.metadata.finalizers}'
+apiVersion: ovsdpdk.k8snetworkplumbingwg.io/v1alpha1
+kind: OvsDpdkPortConfig
+metadata:
+  name: tenant-port
+  namespace: default
+spec:
+  vlan: 100
+  rateLimiting:
+    ingress:
+      maxRateKbps: 100000
+      burstKb: 10000
+    egress:
+      maxRateKbps: 50000
+      burstKb: 2048
+---
+apiVersion: resource.k8s.io/v1
+kind: ResourceClaimTemplate
+metadata:
+  name: dpdk-port-tagged
+  namespace: default
+spec:
+  spec:
+    devices:
+      requests:
+        - name: vhost-port
+          exactly:
+            deviceClassName: ovsdpdk
+      config:
+        - opaque:
+            driver: ovsdpdk.k8snetworkplumbingwg.io
+            parameters:
+              apiVersion: ovsdpdk.k8snetworkplumbingwg.io/v1alpha1
+              kind: OvsPortConfigReference
+              name: tenant-port

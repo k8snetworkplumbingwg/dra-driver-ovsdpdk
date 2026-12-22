@@ -25,9 +25,20 @@ rules:
   - apiGroups: ["ovsdpdk.k8snetworkplumbingwg.io"]
     resources: ["ovsdpdkconfigs"]
     verbs: ["get", "list", "watch"]
+  # Port configs live in the namespaces of the ResourceClaims that reference
+  # them, so they are watched cluster-wide. "update" is needed for the
+  # per-node finalizer that keeps a port config alive while a port uses it,
+  # including the removal of the finalizers of nodes that no longer exist.
+  - apiGroups: ["ovsdpdk.k8snetworkplumbingwg.io"]
+    resources: ["ovsdpdkportconfigs"]
+    verbs: ["get", "list", "watch", "update"]
   - apiGroups: [""]
     resources: ["nodes"]
     verbs: ["get", "list", "watch"]
+  # Events reporting the application of port configs to the OVS ports.
+  - apiGroups: ["events.k8s.io"]
+    resources: ["events"]
+    verbs: ["create", "patch"]
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
