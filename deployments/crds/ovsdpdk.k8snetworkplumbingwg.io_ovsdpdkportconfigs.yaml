@@ -1,0 +1,129 @@
+---
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  annotations:
+    controller-gen.kubebuilder.io/version: v0.21.0
+  name: ovsdpdkportconfigs.ovsdpdk.k8snetworkplumbingwg.io
+spec:
+  group: ovsdpdk.k8snetworkplumbingwg.io
+  names:
+    kind: OvsDpdkPortConfig
+    listKind: OvsDpdkPortConfigList
+    plural: ovsdpdkportconfigs
+    singular: ovsdpdkportconfig
+  scope: Namespaced
+  versions:
+  - additionalPrinterColumns:
+    - jsonPath: .spec.vlan
+      name: VLAN
+      type: integer
+    - jsonPath: .metadata.creationTimestamp
+      name: Age
+      type: date
+    name: v1alpha1
+    schema:
+      openAPIV3Schema:
+        description: |-
+          OvsDpdkPortConfig defines the OVS port properties applied to the vhost-user
+          ports of the ResourceClaims that reference it. It is namespaced and is
+          referenced by name from a claim's opaque configuration, through an
+          OvsPortConfigReference, within the same namespace as the claim.
+
+          The driver applies the spec when the port is created and keeps existing
+          ports in sync with it, so VLAN and rate limiting can be changed without
+          recreating the ResourceClaim and therefore without migrating a VM. One
+          object can serve any number of claims, in which case editing it re-rates
+          all of their ports at once.
+
+          While at least one prepared claim on a node references the object, that node
+          keeps a finalizer on it, so deletion only completes once no port uses it.
+        properties:
+          apiVersion:
+            description: |-
+              APIVersion defines the versioned schema of this representation of an object.
+              Servers should convert recognized schemas to the latest internal value, and
+              may reject unrecognized values.
+              More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#resources
+            type: string
+          kind:
+            description: |-
+              Kind is a string value representing the REST resource this object represents.
+              Servers may infer this from the endpoint the client submits requests to.
+              Cannot be updated.
+              In CamelCase.
+              More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#types-kinds
+            type: string
+          metadata:
+            type: object
+          spec:
+            description: |-
+              Spec is the OVS port configuration applied to the ports of the claims
+              referencing this object.
+            properties:
+              rateLimiting:
+                description: RateLimiting configures ingress and egress rate limiting
+                  on the OVS port.
+                properties:
+                  egress:
+                    description: |-
+                      Egress configures policing of traffic transmitted by OVS to the guest,
+                      using the OVS-DPDK "egress-policer" QoS type.
+                    properties:
+                      burstKb:
+                        description: |-
+                          BurstKb is the committed burst size in kb, mapped to the egress-policer
+                          committed burst size (cbs = burstKb * 1000 / 8 bytes). OVS-DPDK has no
+                          default cbs, so it is required and must be greater than 0.
+                        format: int32
+                        minimum: 1
+                        type: integer
+                      maxRateKbps:
+                        description: |-
+                          MaxRateKbps is the maximum egress rate in kbps of L3 payload, mapped to
+                          the egress-policer committed information rate (cir = maxRateKbps * 1000
+                          / 8 bytes/s). Omit the egress block entirely to disable egress policing.
+                        format: int32
+                        minimum: 1
+                        type: integer
+                    required:
+                    - burstKb
+                    - maxRateKbps
+                    type: object
+                  ingress:
+                    description: Ingress configures policing of traffic received by
+                      OVS from the guest.
+                    properties:
+                      burstKb:
+                        description: |-
+                          BurstKb is the maximum ingress burst size in kb
+                          (ingress_policing_burst). 0 or omitted means the OVS default.
+                        format: int32
+                        minimum: 0
+                        type: integer
+                      maxRateKbps:
+                        description: |-
+                          MaxRateKbps is the maximum ingress rate in kbps
+                          (ingress_policing_rate). 0 means unlimited.
+                        format: int32
+                        minimum: 0
+                        type: integer
+                    required:
+                    - maxRateKbps
+                    type: object
+                type: object
+              vlan:
+                description: |-
+                  Vlan is the VLAN ID to configure on the OVS port (0-4095).
+                  When unset, the port is untagged.
+                format: int32
+                maximum: 4095
+                minimum: 0
+                type: integer
+            type: object
+        required:
+        - spec
+        type: object
+    served: true
+    storage: true
+    subresources: {}

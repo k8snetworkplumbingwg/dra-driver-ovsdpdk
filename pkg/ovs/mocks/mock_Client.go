@@ -253,6 +253,62 @@ func (_c *MockClient_CreatePort_Call) RunAndReturn(run func(context.Context, str
 	return _c
 }
 
+// DeleteOrphanQoS provides a mock function with given fields: ctx
+func (_m *MockClient) DeleteOrphanQoS(ctx context.Context) (int, error) {
+	ret := _m.Called(ctx)
+
+	if len(ret) == 0 {
+		panic("no return value specified for DeleteOrphanQoS")
+	}
+
+	var r0 int
+	var r1 error
+	if rf, ok := ret.Get(0).(func(context.Context) (int, error)); ok {
+		return rf(ctx)
+	}
+	if rf, ok := ret.Get(0).(func(context.Context) int); ok {
+		r0 = rf(ctx)
+	} else {
+		r0 = ret.Get(0).(int)
+	}
+
+	if rf, ok := ret.Get(1).(func(context.Context) error); ok {
+		r1 = rf(ctx)
+	} else {
+		r1 = ret.Error(1)
+	}
+
+	return r0, r1
+}
+
+// MockClient_DeleteOrphanQoS_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'DeleteOrphanQoS'
+type MockClient_DeleteOrphanQoS_Call struct {
+	*mock.Call
+}
+
+// DeleteOrphanQoS is a helper method to define mock.On call
+//   - ctx context.Context
+func (_e *MockClient_Expecter) DeleteOrphanQoS(ctx interface{}) *MockClient_DeleteOrphanQoS_Call {
+	return &MockClient_DeleteOrphanQoS_Call{Call: _e.mock.On("DeleteOrphanQoS", ctx)}
+}
+
+func (_c *MockClient_DeleteOrphanQoS_Call) Run(run func(ctx context.Context)) *MockClient_DeleteOrphanQoS_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		run(args[0].(context.Context))
+	})
+	return _c
+}
+
+func (_c *MockClient_DeleteOrphanQoS_Call) Return(_a0 int, _a1 error) *MockClient_DeleteOrphanQoS_Call {
+	_c.Call.Return(_a0, _a1)
+	return _c
+}
+
+func (_c *MockClient_DeleteOrphanQoS_Call) RunAndReturn(run func(context.Context) (int, error)) *MockClient_DeleteOrphanQoS_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // DeletePort provides a mock function with given fields: ctx, bridgeName, portName
 func (_m *MockClient) DeletePort(ctx context.Context, bridgeName string, portName string) error {
 	ret := _m.Called(ctx, bridgeName, portName)
@@ -297,6 +353,66 @@ func (_c *MockClient_DeletePort_Call) Return(_a0 error) *MockClient_DeletePort_C
 }
 
 func (_c *MockClient_DeletePort_Call) RunAndReturn(run func(context.Context, string, string) error) *MockClient_DeletePort_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// ListPortsWithExternalID provides a mock function with given fields: ctx, key, value
+func (_m *MockClient) ListPortsWithExternalID(ctx context.Context, key string, value string) ([]ovs.PortInfo, error) {
+	ret := _m.Called(ctx, key, value)
+
+	if len(ret) == 0 {
+		panic("no return value specified for ListPortsWithExternalID")
+	}
+
+	var r0 []ovs.PortInfo
+	var r1 error
+	if rf, ok := ret.Get(0).(func(context.Context, string, string) ([]ovs.PortInfo, error)); ok {
+		return rf(ctx, key, value)
+	}
+	if rf, ok := ret.Get(0).(func(context.Context, string, string) []ovs.PortInfo); ok {
+		r0 = rf(ctx, key, value)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]ovs.PortInfo)
+		}
+	}
+
+	if rf, ok := ret.Get(1).(func(context.Context, string, string) error); ok {
+		r1 = rf(ctx, key, value)
+	} else {
+		r1 = ret.Error(1)
+	}
+
+	return r0, r1
+}
+
+// MockClient_ListPortsWithExternalID_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ListPortsWithExternalID'
+type MockClient_ListPortsWithExternalID_Call struct {
+	*mock.Call
+}
+
+// ListPortsWithExternalID is a helper method to define mock.On call
+//   - ctx context.Context
+//   - key string
+//   - value string
+func (_e *MockClient_Expecter) ListPortsWithExternalID(ctx interface{}, key interface{}, value interface{}) *MockClient_ListPortsWithExternalID_Call {
+	return &MockClient_ListPortsWithExternalID_Call{Call: _e.mock.On("ListPortsWithExternalID", ctx, key, value)}
+}
+
+func (_c *MockClient_ListPortsWithExternalID_Call) Run(run func(ctx context.Context, key string, value string)) *MockClient_ListPortsWithExternalID_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		run(args[0].(context.Context), args[1].(string), args[2].(string))
+	})
+	return _c
+}
+
+func (_c *MockClient_ListPortsWithExternalID_Call) Return(_a0 []ovs.PortInfo, _a1 error) *MockClient_ListPortsWithExternalID_Call {
+	_c.Call.Return(_a0, _a1)
+	return _c
+}
+
+func (_c *MockClient_ListPortsWithExternalID_Call) RunAndReturn(run func(context.Context, string, string) ([]ovs.PortInfo, error)) *MockClient_ListPortsWithExternalID_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -364,6 +480,102 @@ func (_c *MockClient_SetInterfaceNotifier_Call) Return() *MockClient_SetInterfac
 
 func (_c *MockClient_SetInterfaceNotifier_Call) RunAndReturn(run func(func(string))) *MockClient_SetInterfaceNotifier_Call {
 	_c.Run(run)
+	return _c
+}
+
+// SetPortRateLimits provides a mock function with given fields: ctx, portName, limits
+func (_m *MockClient) SetPortRateLimits(ctx context.Context, portName string, limits ovs.PortRateLimits) error {
+	ret := _m.Called(ctx, portName, limits)
+
+	if len(ret) == 0 {
+		panic("no return value specified for SetPortRateLimits")
+	}
+
+	var r0 error
+	if rf, ok := ret.Get(0).(func(context.Context, string, ovs.PortRateLimits) error); ok {
+		r0 = rf(ctx, portName, limits)
+	} else {
+		r0 = ret.Error(0)
+	}
+
+	return r0
+}
+
+// MockClient_SetPortRateLimits_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'SetPortRateLimits'
+type MockClient_SetPortRateLimits_Call struct {
+	*mock.Call
+}
+
+// SetPortRateLimits is a helper method to define mock.On call
+//   - ctx context.Context
+//   - portName string
+//   - limits ovs.PortRateLimits
+func (_e *MockClient_Expecter) SetPortRateLimits(ctx interface{}, portName interface{}, limits interface{}) *MockClient_SetPortRateLimits_Call {
+	return &MockClient_SetPortRateLimits_Call{Call: _e.mock.On("SetPortRateLimits", ctx, portName, limits)}
+}
+
+func (_c *MockClient_SetPortRateLimits_Call) Run(run func(ctx context.Context, portName string, limits ovs.PortRateLimits)) *MockClient_SetPortRateLimits_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		run(args[0].(context.Context), args[1].(string), args[2].(ovs.PortRateLimits))
+	})
+	return _c
+}
+
+func (_c *MockClient_SetPortRateLimits_Call) Return(_a0 error) *MockClient_SetPortRateLimits_Call {
+	_c.Call.Return(_a0)
+	return _c
+}
+
+func (_c *MockClient_SetPortRateLimits_Call) RunAndReturn(run func(context.Context, string, ovs.PortRateLimits) error) *MockClient_SetPortRateLimits_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// SetPortVlan provides a mock function with given fields: ctx, portName, vlan
+func (_m *MockClient) SetPortVlan(ctx context.Context, portName string, vlan *int) error {
+	ret := _m.Called(ctx, portName, vlan)
+
+	if len(ret) == 0 {
+		panic("no return value specified for SetPortVlan")
+	}
+
+	var r0 error
+	if rf, ok := ret.Get(0).(func(context.Context, string, *int) error); ok {
+		r0 = rf(ctx, portName, vlan)
+	} else {
+		r0 = ret.Error(0)
+	}
+
+	return r0
+}
+
+// MockClient_SetPortVlan_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'SetPortVlan'
+type MockClient_SetPortVlan_Call struct {
+	*mock.Call
+}
+
+// SetPortVlan is a helper method to define mock.On call
+//   - ctx context.Context
+//   - portName string
+//   - vlan *int
+func (_e *MockClient_Expecter) SetPortVlan(ctx interface{}, portName interface{}, vlan interface{}) *MockClient_SetPortVlan_Call {
+	return &MockClient_SetPortVlan_Call{Call: _e.mock.On("SetPortVlan", ctx, portName, vlan)}
+}
+
+func (_c *MockClient_SetPortVlan_Call) Run(run func(ctx context.Context, portName string, vlan *int)) *MockClient_SetPortVlan_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		run(args[0].(context.Context), args[1].(string), args[2].(*int))
+	})
+	return _c
+}
+
+func (_c *MockClient_SetPortVlan_Call) Return(_a0 error) *MockClient_SetPortVlan_Call {
+	_c.Call.Return(_a0)
+	return _c
+}
+
+func (_c *MockClient_SetPortVlan_Call) RunAndReturn(run func(context.Context, string, *int) error) *MockClient_SetPortVlan_Call {
+	_c.Call.Return(run)
 	return _c
 }
 

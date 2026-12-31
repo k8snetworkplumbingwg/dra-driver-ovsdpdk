@@ -34,6 +34,7 @@ import (
 	"github.com/k8snetworkplumbingwg/dra-driver-ovsdpdk/pkg/claimstore"
 	"github.com/k8snetworkplumbingwg/dra-driver-ovsdpdk/pkg/consts"
 	"github.com/k8snetworkplumbingwg/dra-driver-ovsdpdk/pkg/devicestate"
+	dratypes "github.com/k8snetworkplumbingwg/dra-driver-ovsdpdk/pkg/types"
 )
 
 // Driver is the DRA kubelet plugin for OVS-DPDK vhost-user ports.
@@ -65,6 +66,19 @@ func New(ctx context.Context, devState devicestate.DeviceStateIface, kubeClient 
 	if err != nil {
 		return nil, fmt.Errorf("failed to create PreparedClaimStore: %w", err)
 	}
+
+	// Rebuild the state derived from the claims prepared before this restart,
+	// so that the port configs they use stay protected from deletion.
+	stored, err := cs.List()
+	if err != nil {
+		_ = cs.Close()
+		return nil, fmt.Errorf("list prepared claims: %w", err)
+	}
+	restored := make([]*dratypes.PreparedDevice, 0, len(stored))
+	for _, devices := range stored {
+		restored = append(restored, devices...)
+	}
+	devState.RestorePortConfigUsage(ctx, restored)
 
 	d := &Driver{
 		log:         logger,

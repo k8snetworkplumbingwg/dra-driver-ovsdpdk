@@ -132,6 +132,40 @@ func (_c *MockDeviceStateIface_PrepareResourceClaim_Call) RunAndReturn(run func(
 	return _c
 }
 
+// RestorePortConfigUsage provides a mock function with given fields: ctx, devices
+func (_m *MockDeviceStateIface) RestorePortConfigUsage(ctx context.Context, devices []*types.PreparedDevice) {
+	_m.Called(ctx, devices)
+}
+
+// MockDeviceStateIface_RestorePortConfigUsage_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'RestorePortConfigUsage'
+type MockDeviceStateIface_RestorePortConfigUsage_Call struct {
+	*mock.Call
+}
+
+// RestorePortConfigUsage is a helper method to define mock.On call
+//   - ctx context.Context
+//   - devices []*types.PreparedDevice
+func (_e *MockDeviceStateIface_Expecter) RestorePortConfigUsage(ctx interface{}, devices interface{}) *MockDeviceStateIface_RestorePortConfigUsage_Call {
+	return &MockDeviceStateIface_RestorePortConfigUsage_Call{Call: _e.mock.On("RestorePortConfigUsage", ctx, devices)}
+}
+
+func (_c *MockDeviceStateIface_RestorePortConfigUsage_Call) Run(run func(ctx context.Context, devices []*types.PreparedDevice)) *MockDeviceStateIface_RestorePortConfigUsage_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		run(args[0].(context.Context), args[1].([]*types.PreparedDevice))
+	})
+	return _c
+}
+
+func (_c *MockDeviceStateIface_RestorePortConfigUsage_Call) Return() *MockDeviceStateIface_RestorePortConfigUsage_Call {
+	_c.Call.Return()
+	return _c
+}
+
+func (_c *MockDeviceStateIface_RestorePortConfigUsage_Call) RunAndReturn(run func(context.Context, []*types.PreparedDevice)) *MockDeviceStateIface_RestorePortConfigUsage_Call {
+	_c.Run(run)
+	return _c
+}
+
 // SetRepublishCallback provides a mock function with given fields: callback
 func (_m *MockDeviceStateIface) SetRepublishCallback(callback func(context.Context) error) {
 	_m.Called(callback)

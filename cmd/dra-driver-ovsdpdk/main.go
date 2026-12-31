@@ -30,8 +30,10 @@ import (
 	"k8s.io/klog/v2/textlogger"
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/cache"
+	"sigs.k8s.io/controller-runtime/pkg/client"
 	metricsserver "sigs.k8s.io/controller-runtime/pkg/metrics/server"
 
+	ovsdpdkdrav1alpha1 "github.com/k8snetworkplumbingwg/dra-driver-ovsdpdk/pkg/api/ovsdpdkdra/v1alpha1"
 	"github.com/k8snetworkplumbingwg/dra-driver-ovsdpdk/pkg/cdi"
 	"github.com/k8snetworkplumbingwg/dra-driver-ovsdpdk/pkg/consts"
 	"github.com/k8snetworkplumbingwg/dra-driver-ovsdpdk/pkg/controllers"
@@ -40,6 +42,7 @@ import (
 	"github.com/k8snetworkplumbingwg/dra-driver-ovsdpdk/pkg/driver"
 	"github.com/k8snetworkplumbingwg/dra-driver-ovsdpdk/pkg/flags"
 	"github.com/k8snetworkplumbingwg/dra-driver-ovsdpdk/pkg/ovs"
+	"github.com/k8snetworkplumbingwg/dra-driver-ovsdpdk/pkg/portconfig"
 	"github.com/k8snetworkplumbingwg/dra-driver-ovsdpdk/pkg/socketfs"
 	"github.com/k8snetworkplumbingwg/dra-driver-ovsdpdk/pkg/types"
 )
@@ -172,6 +175,16 @@ func newApp() *cli.App {
 					DefaultNamespaces: map[string]cache.Config{
 						f.Namespace: {},
 					},
+					// OvsDpdkPortConfig objects are referenced by the
+					// ResourceClaims of any namespace, so they are watched
+					// cluster-wide and need a ClusterRole.
+					ByObject: map[client.Object]cache.ByObject{
+						&ovsdpdkdrav1alpha1.OvsDpdkPortConfig{}: {
+							Namespaces: map[string]cache.Config{
+								cache.AllNamespaces: {},
+							},
+						},
+					},
 				},
 			})
 			if err != nil {
@@ -221,6 +234,15 @@ func run(ctx context.Context, config *types.Config) error {
 	}
 	defer ovsClient.Close()
 
+	// Ports are transient, so OVS drops them on restart but leaves behind
+	// the egress-policer QoS rows the driver created for them. Not fatal: a
+	// leaked row only wastes space in OVSDB.
+	if n, err := ovsClient.DeleteOrphanQoS(ctx); err != nil {
+		logger.Error(err, "Failed to delete orphan QoS rows")
+	} else if n > 0 {
+		logger.Info("Deleted orphan QoS rows", "count", n)
+	}
+
 	cdiHandler, err := cdi.New(config.Flags.CdiRoot)
 	if err != nil {
 		return fmt.Errorf("create DRI Handler: %w", err)
@@ -232,7 +254,15 @@ func run(ctx context.Context, config *types.Config) error {
 	}
 	defer dpManager.StopAll()
 
-	devState := devicestate.New(cdiHandler, socketfs.New(), ovsClient)
+	portConfigClient := portconfig.New(
+		config.Manager.GetClient(),
+		config.Manager.GetAPIReader(),
+		config.Manager.GetClient(),
+		config.Flags.NodeName,
+	)
+	logger.V(1).Info("Port configs protected by node finalizer", "finalizer", portConfigClient.Finalizer())
+
+	devState := devicestate.New(cdiHandler, socketfs.New(), ovsClient, portConfigClient)
 
 	driverConfig := driver.Config{
 		NodeName:             config.Flags.NodeName,
@@ -266,6 +296,17 @@ func run(ctx context.Context, config *types.Config) error {
 	)
 	if err := configReconciler.SetupWithManager(config.Manager); err != nil {
 		return fmt.Errorf("setup config controller: %w", err)
+	}
+
+	portConfigReconciler := controllers.NewOvsDpdkPortConfigReconciler(
+		config.Manager.GetClient(),
+		config.Flags.NodeName,
+		portConfigClient,
+		devState,
+		config.Manager.GetEventRecorder("ovsdpdkportconfig-controller"),
+	)
+	if err := portConfigReconciler.SetupWithManager(config.Manager); err != nil {
+		return fmt.Errorf("setup port config controller: %w", err)
 	}
 
 	mgrErrCh := make(chan error, 1)

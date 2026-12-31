@@ -27,9 +27,9 @@ import (
 	k8stypes "k8s.io/apimachinery/pkg/types"
 	"k8s.io/dynamic-resource-allocation/kubeletplugin"
 
+	ovsdpdkdrav1alpha1 "github.com/k8snetworkplumbingwg/dra-driver-ovsdpdk/pkg/api/ovsdpdkdra/v1alpha1"
 	"github.com/k8snetworkplumbingwg/dra-driver-ovsdpdk/pkg/claimstore"
 	dratypes "github.com/k8snetworkplumbingwg/dra-driver-ovsdpdk/pkg/types"
-	ovsportv1alpha1 "github.com/k8snetworkplumbingwg/dra-driver-ovsdpdk/pkg/api/ovsport/v1alpha1"
 )
 
 func TestClaimStore(t *testing.T) {
@@ -72,6 +72,40 @@ var _ = Describe("PreparedClaimStore", func() {
 		})
 	})
 
+	Describe("List", func() {
+		It("returns an empty map for an empty store", func() {
+			got, err := cs.List()
+			Expect(err).ToNot(HaveOccurred())
+			Expect(got).To(BeEmpty())
+		})
+
+		It("returns every checkpointed claim", func() {
+			uid1 := k8stypes.UID("uid-list-a")
+			uid2 := k8stypes.UID("uid-list-b")
+			pd1 := makePDs(uid1, "claim-a")
+			pd2 := makePDs(uid2, "claim-b")
+			Expect(cs.Set(uid1, pd1)).To(Succeed())
+			Expect(cs.Set(uid2, pd2)).To(Succeed())
+
+			got, err := cs.List()
+			Expect(err).ToNot(HaveOccurred())
+			Expect(got).To(Equal(map[k8stypes.UID][]*dratypes.PreparedDevice{
+				uid1: pd1,
+				uid2: pd2,
+			}))
+		})
+
+		It("does not return a deleted claim", func() {
+			uid := k8stypes.UID("uid-list-gone")
+			Expect(cs.Set(uid, makePDs(uid, "claim-gone"))).To(Succeed())
+			Expect(cs.Delete(uid)).To(Succeed())
+
+			got, err := cs.List()
+			Expect(err).ToNot(HaveOccurred())
+			Expect(got).NotTo(HaveKey(uid))
+		})
+	})
+
 	Describe("Set", func() {
 		It("overwrites an existing entry", func() {
 			uid := k8stypes.UID("uid-overwrite")
@@ -100,8 +134,9 @@ var _ = Describe("PreparedClaimStore", func() {
 
 		It("round-trips all PreparedDevice fields", func() {
 			uid := k8stypes.UID("uid-full")
-			vlan := 42
-			portConfig := &ovsportv1alpha1.OvsPortConfig{
+			vlan := int32(42)
+			portConfigRef := &dratypes.PortConfigRef{Namespace: "test-ns", Name: "tenant-port"}
+			portConfig := &ovsdpdkdrav1alpha1.OvsDpdkPortConfigSpec{
 				Vlan: &vlan,
 			}
 			devices := []*dratypes.PreparedDevice{
@@ -123,7 +158,8 @@ var _ = Describe("PreparedClaimStore", func() {
 						HostPath:      "/var/run/ovsdpdk/host/vhost.sock",
 						ContainerPath: "/var/run/ovsdpdk/container/vhost.sock",
 					},
-					PortConfig: portConfig,
+					PortConfigRef: portConfigRef,
+					PortConfig:    portConfig,
 				},
 			}
 			Expect(cs.Set(uid, devices)).To(Succeed())

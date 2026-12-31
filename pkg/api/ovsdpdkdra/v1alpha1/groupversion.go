@@ -41,6 +41,8 @@ func addKnownTypes(s *runtime.Scheme) error {
 		&OvsDpdkConfigList{},
 		&OvsDpdkResourcePolicy{},
 		&OvsDpdkResourcePolicyList{},
+		&OvsDpdkPortConfig{},
+		&OvsDpdkPortConfigList{},
 	)
 	metav1.AddToGroupVersion(s, GroupVersion)
 	return nil
