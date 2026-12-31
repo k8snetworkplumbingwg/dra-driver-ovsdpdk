@@ -1,0 +1,5 @@
+# kubevirtci checkout, cloned at the pinned ref by cluster/sync.sh
+cluster/kubevirtci/
+
+# kubevirtci cluster state: kubeconfig with client certs/keys, kubectl binary
+cluster/_ci-configs/
